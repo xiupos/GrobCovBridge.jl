@@ -75,14 +75,14 @@ end
 
 ## API
 
-### `grobcov(I, params, main_vars; options=Int[])`
+### `grobcov(I, params, main_vars; can=1, ext=0, comment=0)`
 
 Compute the Groebner cover of the parametric ideal `I`.
 
 - `I`: an `Oscar.MPolyIdeal` over `QQ`
 - `params`: vector of generators of `base_ring(I)` to use as parameters
 - `main_vars`: vector of generators to use as polynomial variables
-- `options`: optional list of integer flags passed to the Singular procedure
+- `can`, `ext`, `comment`: the options of `grobcov.lib`'s `grobcov` (see `?grobcov`)
 
 Returns `Vector{GrobCovSegment}`.
 
@@ -97,9 +97,10 @@ Returns `Vector{GrobCovSegment}`.
 The segment describes a constructible set
 `∪_i (V(prime_i) \ ∪_j V(excl_ij))` in parameter space.
 
-### `cgsdr(I, params, main_vars; options=Int[])`
+### `cgsdr(I, params, main_vars; can=2, out=1, comment=0)`
 
 Compute a comprehensive Groebner system with disjoint reduced representation.
+The options are those of `grobcov.lib`'s `cgsdr` (see `?cgsdr`).
 
 Returns `Vector{CGSSegment}`.
 

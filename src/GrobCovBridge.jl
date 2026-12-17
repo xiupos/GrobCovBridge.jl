@@ -1,6 +1,7 @@
 module GrobCovBridge
 
 using Oscar
+import Oscar.Singular as S
 
 export GrobCovSegment, CGSSegment
 export grobcov, cgsdr

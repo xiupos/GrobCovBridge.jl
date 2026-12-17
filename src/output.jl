@@ -35,85 +35,16 @@ struct CGSSegment
     basis::Oscar.MPolyIdeal
 end
 
-# Parse grobcov raw output (Vector{Any} from low_level_caller_ring) into GrobCovSegments.
-# raw_result: result[i] = [lpp_ideal, basis_ideal, seg_desc]
-#   lpp_ideal:   sideal of leading power products (monomials)
-#   basis_ideal: sideal of basis polynomials
-#   seg_desc:    Vector{Any} P-representation [[prime, [excl,...]], ...]
-# R_oscar:   the Oscar MPolyRing the user passed in
-# SF:        Singular N_FField (parameter field)
-# SR:        Singular PolyRing (main variables)
-# params:    parameter variables in R_oscar
-# main_vars: main variables in R_oscar
-function parse_grobcov_output(raw_result, R_oscar, SF, SR, params, main_vars)
-    result = GrobCovSegment[]
-    for triple in raw_result
-        lpp_ideal   = triple[1]  # sideal
-        basis_ideal = triple[2]  # sideal
-        seg_raw     = triple[3]  # Vector{Any}
-
-        lpp_polys = _sideal_to_oscar_vec(lpp_ideal, SF, SR, R_oscar, params, main_vars)
-        basis_polys = _sideal_to_oscar_vec(basis_ideal, SF, SR, R_oscar, params, main_vars)
-        basis_oscar = ideal(R_oscar, basis_polys)
-
-        seg = _parse_segment(seg_raw, SF, SR, R_oscar, params, main_vars)
-        push!(result, GrobCovSegment(lpp_polys, basis_oscar, seg))
-    end
-    return result
+# `raw` holds triples `[lpp, basis, P-representation]`, the last as
+# `[[prime, [excl, ...]], ...]`
+function parse_grobcov_output(P::ParamRing, raw)
+    ideals(Is) = MPolyIdeal[to_oscar(P, I) for I in Is]
+    return GrobCovSegment[
+        GrobCovSegment(gens(to_oscar(P, lpp)), to_oscar(P, basis),
+                       Vector[[to_oscar(P, prime), ideals(excls)] for (prime, excls) in segment])
+        for (lpp, basis, segment) in raw]
 end
 
-# Parse cgsdr raw output into CGSSegments.
-# raw_result: result[i] = [E_ideal, N_ideal, B_ideal]
-function parse_cgsdr_output(raw_result, R_oscar, SF, SR, params, main_vars)
-    result = CGSSegment[]
-    for triple in raw_result
-        e_ideal = triple[1]  # sideal (null conditions)
-        n_ideal = triple[2]  # sideal (nonnull conditions)
-        b_ideal = triple[3]  # sideal (basis)
-
-        e_polys = _sideal_to_oscar_vec(e_ideal, SF, SR, R_oscar, params, main_vars)
-        n_polys = _sideal_to_oscar_vec(n_ideal, SF, SR, R_oscar, params, main_vars)
-        b_polys = _sideal_to_oscar_vec(b_ideal, SF, SR, R_oscar, params, main_vars)
-
-        push!(result, CGSSegment(
-            ideal(R_oscar, e_polys),
-            ideal(R_oscar, n_polys),
-            ideal(R_oscar, b_polys),
-        ))
-    end
-    return result
-end
-
-# Convert a Singular sideal to a Vector of Oscar polynomials.
-function _sideal_to_oscar_vec(sing_ideal, SF, SR, R_oscar, params, main_vars)
-    polys = Oscar.MPolyRingElem[]
-    for i in 1:Oscar.Singular.ngens(sing_ideal)
-        f_sing = sing_ideal[i]
-        f_oscar = singular_to_oscar_poly(f_sing, SF, SR, R_oscar, params, main_vars)
-        push!(polys, f_oscar)
-    end
-    return polys
-end
-
-# Parse P-representation segment description.
-# seg_raw is a Vector{Any} where each element is [prime_sideal, [excl_sideals...]]
-function _parse_segment(seg_raw, SF, SR, R_oscar, params, main_vars)
-    segment = Vector[]
-    for entry in seg_raw
-        # entry[1] = prime sideal, entry[2] = Vector of excl sideals
-        prime_sing = entry[1]
-        excl_list_raw = entry[2]
-
-        prime_polys = _sideal_to_oscar_vec(prime_sing, SF, SR, R_oscar, params, main_vars)
-        prime_ideal = ideal(R_oscar, prime_polys)
-
-        excl_ideals = Oscar.MPolyIdeal[]
-        for excl_sing in excl_list_raw
-            excl_polys = _sideal_to_oscar_vec(excl_sing, SF, SR, R_oscar, params, main_vars)
-            push!(excl_ideals, ideal(R_oscar, excl_polys))
-        end
-
-        push!(segment, [prime_ideal, excl_ideals])
-    end
-    return segment
-end
+# `raw` holds triples `[E, N, basis]` for the segment V(E) \ V(N)
+parse_cgsdr_output(P::ParamRing, raw) =
+    CGSSegment[CGSSegment(to_oscar(P, E), to_oscar(P, N), to_oscar(P, B)) for (E, N, B) in raw]

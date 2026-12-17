@@ -1,5 +1,3 @@
-import Oscar.Singular as S
-
 const GROBCOV_LIB = "grobcov.lib"
 
 """
@@ -23,14 +21,9 @@ the parameter space.
 """
 function grobcov(I::Oscar.MPolyIdeal, params, main_vars;
                  can::Int = 1, ext::Int = 0, comment::Int = 0)
-    R_oscar = base_ring(I)
-    SF, SR, sing_I = oscar_ideal_to_singular_parametric(I, params, main_vars)
-
-    args = Any[sing_I, "can", can, "ext", ext, "comment", comment]
-    raw = S.low_level_caller_ring(GROBCOV_LIB, "grobcov", SR, args)
-    _unwrap_and_check(raw, "grobcov")
-
-    return parse_grobcov_output(raw, R_oscar, SF, SR, params, main_vars)
+    P = ParamRing(base_ring(I), params, main_vars)
+    raw = _call_lib(P, "grobcov", I, "can", can, "ext", ext, "comment", comment)
+    return parse_grobcov_output(P, raw)
 end
 
 """
@@ -59,23 +52,16 @@ function cgsdr(I::Oscar.MPolyIdeal, params, main_vars;
             "Pass out=0 explicitly, or use the default can=2 for (E,N,basis) output."))
     end
 
-    R_oscar = base_ring(I)
-    SF, SR, sing_I = oscar_ideal_to_singular_parametric(I, params, main_vars)
-
-    args = Any[sing_I, "can", can, "out", out, "comment", comment]
-    raw = S.low_level_caller_ring(GROBCOV_LIB, "cgsdr", SR, args)
-    _unwrap_and_check(raw, "cgsdr")
-
-    return parse_cgsdr_output(raw, R_oscar, SF, SR, params, main_vars)
+    P = ParamRing(base_ring(I), params, main_vars)
+    raw = _call_lib(P, "cgsdr", I, "can", can, "out", out, "comment", comment)
+    return parse_cgsdr_output(P, raw)
 end
 
-# Validate that raw output looks like a list of triples.
-function _unwrap_and_check(raw, fname)
-    raw isa Vector || error("$fname: unexpected return type $(typeof(raw))")
-    isempty(raw) && return
-    first_elem = raw[1]
-    first_elem isa Vector ||
-        error("$fname: expected Vector of triples, got inner type $(typeof(first_elem))")
-    length(first_elem) == 3 ||
-        error("$fname: expected triples of length 3, got $(length(first_elem))")
+# Call `fname` of `grobcov.lib` and check that it returned a list of triples
+function _call_lib(P::ParamRing, fname, I, options...)
+    isempty(gens(I)) && throw(ArgumentError("The ideal must have at least one generator."))
+    raw = S.low_level_caller_ring(GROBCOV_LIB, fname, P.SR, Any[to_singular(P, I), options...])
+    raw isa Vector && all(t -> t isa Vector && length(t) == 3, raw) ||
+        error("$fname: expected a list of triples, got $raw")
+    return raw
 end

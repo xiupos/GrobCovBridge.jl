@@ -74,14 +74,14 @@ end
 
 ## API
 
-### `grobcov(I, params, main_vars; options=Int[])`
+### `grobcov(I, params, main_vars; can=1, ext=0, comment=0)`
 
 パラメトリックイデアル `I` の Groebner カバーを計算します。
 
 - `I`: `QQ` 上の `Oscar.MPolyIdeal`
 - `params`: `base_ring(I)` の生成元のうち、パラメータとして扱う変数のベクトル
 - `main_vars`: 多項式変数として扱う生成元のベクトル
-- `options`: Singular プロシージャに渡す整数フラグのリスト（省略可）
+- `can`, `ext`, `comment`: `grobcov.lib` の `grobcov` のオプション（`?grobcov` を参照）
 
 戻り値: `Vector{GrobCovSegment}`
 
@@ -96,9 +96,10 @@ end
 `segment` はパラメータ空間の構成可能集合
 `∪_i (V(prime_i) \ ∪_j V(excl_ij))` を表します。
 
-### `cgsdr(I, params, main_vars; options=Int[])`
+### `cgsdr(I, params, main_vars; can=2, out=1, comment=0)`
 
 互いに素な被約表現による包括的 Groebner システムを計算します。
+オプションは `grobcov.lib` の `cgsdr` のもの（`?cgsdr` を参照）。
 
 戻り値: `Vector{CGSSegment}`
 
